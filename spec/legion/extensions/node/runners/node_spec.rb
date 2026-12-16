@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'legion/crypt'
 
 # Stub framework dependencies before loading the runner
 module Legion
@@ -83,15 +84,6 @@ module Legion
         @store ||= {}
         @store[key] = val
       end
-    end
-  end
-
-  unless defined?(Legion::Crypt)
-    module Crypt
-      def self.public_key = 'FAKEPUBKEY' unless method_defined?(:public_key)
-      def self.encrypt_from_keypair(**) = 'ENCRYPTED' unless method_defined?(:encrypt_from_keypair)
-      def self.encrypt(_) = 'ENCRYPTED_LEGION' unless method_defined?(:encrypt)
-      def self.decrypt_from_keypair(message:) = 'DECRYPTED_SECRET' unless method_defined?(:decrypt_from_keypair) # rubocop:disable Lint/UnusedMethodArgument
     end
   end
 
@@ -226,35 +218,81 @@ RSpec.describe Legion::Extensions::Node::Runners::Node do
   end
 
   describe '#receive_cluster_secret' do
+    let(:keypair) { OpenSSL::PKey::RSA.new(2048) }
+    let(:secret_a) { 'a1' * 32 }
+    let(:secret_b) { 'b2' * 32 }
+
+    around do |example|
+      cached_key_present = Legion::Crypt.instance_variable_defined?(:@cluster_secret_cache)
+      cached_key = Legion::Crypt.instance_variable_get(:@cluster_secret_cache)
+      example.run
+    ensure
+      if cached_key_present
+        Legion::Crypt.instance_variable_set(:@cluster_secret_cache, cached_key)
+      elsif Legion::Crypt.instance_variable_defined?(:@cluster_secret_cache)
+        Legion::Crypt.remove_instance_variable(:@cluster_secret_cache)
+      end
+    end
+
     before do
-      allow(Legion::Crypt).to receive(:decrypt_from_keypair).and_return('DECRYPTED_SECRET')
+      @settings_store[:crypt] = {
+        cluster_length: 32, cluster_secret_timeout: 1, cs_encrypt_ready: false,
+        vault: { connected: true, push_cluster_secret: true }
+      }
+      allow(Legion::Crypt).to receive(:private_key).and_return(keypair)
+      allow(Legion::Crypt).to receive(:log).and_return(
+        instance_double(Legion::Logging::TaggedLogger, info: nil, debug: nil)
+      )
+      expect(Legion::Crypt).not_to receive(:write)
     end
 
-    it 'decrypts and stores the cluster secret' do
-      crypt_settings = {}
-      @settings_store[:crypt] = crypt_settings
-      runner.receive_cluster_secret(message: 'ENCRYPTED_MSG')
-      expect(crypt_settings[:cluster_secret]).to eq('DECRYPTED_SECRET')
-    end
+    it 'replaces a warmed key and decrypts peer traffic with the received secret' do
+      Legion::Crypt.set_cluster_secret(value: secret_b, push_to_vault: false)
+      peer_message = Legion::Crypt.encrypt('legion')
+      Legion::Crypt.set_cluster_secret(value: secret_a, push_to_vault: false)
+      Legion::Crypt.encrypt('warm the previous key')
+      encrypted_secret = Legion::Crypt.encrypt_from_keypair(message: secret_b, pub_key: keypair.public_key.to_pem)
 
-    it 'stores encrypted_string from opts' do
-      crypt_settings = {}
-      @settings_store[:crypt] = crypt_settings
-      runner.receive_cluster_secret(message: 'ENCRYPTED_MSG', encrypted_string: 'ENC_LEG')
-      expect(crypt_settings[:encrypted_string]).to eq('ENC_LEG')
-    end
+      result = runner.receive_cluster_secret(
+        message: encrypted_secret, encrypted_string: peer_message, validation_string: 'legion'
+      )
 
-    it 'stores validation_string from opts' do
-      crypt_settings = {}
-      @settings_store[:crypt] = crypt_settings
-      runner.receive_cluster_secret(message: 'ENCRYPTED_MSG', validation_string: 'legion')
-      expect(crypt_settings[:validation_string]).to eq('legion')
-    end
-
-    it 'returns an empty hash' do
-      @settings_store[:crypt] = {}
-      result = runner.receive_cluster_secret(message: 'ENCRYPTED_MSG')
       expect(result).to eq({})
+      expect(@settings_store[:crypt]).to include(
+        cluster_secret: secret_b, cs_encrypt_ready: true,
+        encrypted_string: peer_message, validation_string: 'legion'
+      )
+      expect(Legion::Crypt.decrypt(peer_message[:enciphered_message], peer_message[:iv])).to eq('legion')
+    end
+
+    it 'establishes readiness when receiving the first valid secret' do
+      encrypted_secret = Legion::Crypt.encrypt_from_keypair(message: secret_b, pub_key: keypair.public_key.to_pem)
+
+      runner.receive_cluster_secret(message: encrypted_secret)
+
+      expect(@settings_store[:crypt]).to include(cluster_secret: secret_b, cs_encrypt_ready: true)
+      encrypted = Legion::Crypt.encrypt('ready')
+      expect(Legion::Crypt.decrypt(encrypted[:enciphered_message], encrypted[:iv])).to eq('ready')
+    end
+
+    ['', 'not-hexadecimal', 'ab'].each do |invalid_secret|
+      it "rejects malformed peer secret #{invalid_secret.inspect} without replacing the working key or metadata" do
+        Legion::Crypt.set_cluster_secret(value: secret_a, push_to_vault: false)
+        existing_message = Legion::Crypt.encrypt('still usable')
+        @settings_store[:crypt][:encrypted_string] = existing_message
+        @settings_store[:crypt][:validation_string] = 'still usable'
+        encrypted_secret = Legion::Crypt.encrypt_from_keypair(message: invalid_secret, pub_key: keypair.public_key.to_pem)
+
+        expect do
+          runner.receive_cluster_secret(message: encrypted_secret, encrypted_string: 'replacement', validation_string: 'replacement')
+        end.to raise_error(TypeError)
+
+        expect(@settings_store[:crypt]).to include(
+          cluster_secret: secret_a, cs_encrypt_ready: true,
+          encrypted_string: existing_message, validation_string: 'still usable'
+        )
+        expect(Legion::Crypt.decrypt(existing_message[:enciphered_message], existing_message[:iv])).to eq('still usable')
+      end
     end
   end
 

@@ -2,7 +2,7 @@
 
 Node identity and cluster management for [LegionIO](https://github.com/LegionIO/LegionIO). Handles heartbeat broadcasting, dynamic configuration distribution, cluster secret exchange, Vault token management, and RSA public key distribution between nodes.
 
-**Version**: 0.3.2
+**Version**: 0.3.9
 
 This is a core LEX installed by default with LegionIO.
 
@@ -50,7 +50,7 @@ Dynamic configuration distribution and node management.
 - `push_public_key` - Broadcasts this node's RSA public key (raw string form)
 - `update_public_key(name:, public_key:)` - Stores a received public key in cluster settings
 - `push_cluster_secret(public_key:, queue_name:)` - Encrypts and delivers the cluster secret to a peer
-- `receive_cluster_secret(message:)` - Decrypts and stores the received cluster secret
+- `receive_cluster_secret(message:)` - Decrypts and validates the received secret through Crypt's cluster-secret setter; returns an empty Hash on success
 - `receive_vault_token(message:, routing_key:, public_key:)` - Delegates to the Vault runner
 
 ### Vault
@@ -65,6 +65,10 @@ Vault token lifecycle management.
 ## How It Works
 
 Each node periodically calls `beat` to broadcast its presence. On startup, nodes exchange RSA public keys, then use them to securely distribute the cluster shared secret (AES encryption key) and Vault tokens - all encrypted peer-to-peer so no secrets traverse the bus in plaintext.
+
+Receiving a peer secret invalidates the previous derived key and establishes encryption
+readiness without writing the secret to Vault. Validation metadata is stored only after
+the key is accepted. Malformed secrets raise without replacing the existing key or metadata.
 
 Dynamic config changes (`update_settings`) and gem upgrades (`update_gem`) can be pushed to individual nodes or broadcast to all nodes at runtime. Both operations publish an `UpdateResult` message to `node.<name>.update_result` so the outcome can be observed cluster-wide.
 
@@ -108,6 +112,7 @@ Set `auth.mode` to `required` to force HMAC signatures, or `disabled` to run wit
 ## Requirements
 
 - Ruby >= 3.4
+- `legion-crypt >= 1.6.2`
 - [LegionIO](https://github.com/LegionIO/LegionIO) framework
 
 ## License

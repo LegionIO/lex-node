@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.9] - 2026-12-16
+
+### Fixed
+- Received cluster secrets now use Crypt's validated setter, invalidating the derived key and establishing encryption readiness without republishing the peer secret to Vault. Malformed secrets leave the working key and validation metadata unchanged.
+
+### Changed
+- Require `legion-crypt >= 1.6.2` for the validated keyword-based cluster-secret transition.
+
 ## [0.3.8] - 2026-04-25
 
 ### Added
