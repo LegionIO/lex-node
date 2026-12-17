@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.10] - 2026-12-16
+
+### Fixed
+- VaultTokenRequest declares its function through the Core runner function accessor (`function`) instead of `runner_function`, which the runner path never consults — the vault token request now actually dispatches `Vault.request_token` instead of raising "No Function defined" on every boot.
+
 ## [0.3.9] - 2026-12-16
 
 ### Fixed
