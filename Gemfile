@@ -3,8 +3,6 @@
 source 'https://rubygems.org'
 gemspec
 
-gem 'legionio', '>= 1.9.52', require: false
-
 group :test do
   gem 'rake'
   gem 'rspec'
