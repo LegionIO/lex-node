@@ -5,7 +5,7 @@ module Legion
     module Node
       module Actor
         class VaultTokenRequest < Legion::Extensions::Actors::Once
-          def runner_function
+          def function
             'request_token'
           end
 
