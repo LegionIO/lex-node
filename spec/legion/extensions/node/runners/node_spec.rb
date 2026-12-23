@@ -88,10 +88,26 @@ module Legion
 
   unless defined?(Legion::Crypt)
     module Crypt
-      def self.public_key = 'FAKEPUBKEY' unless method_defined?(:public_key)
-      def self.encrypt_from_keypair(**) = 'ENCRYPTED' unless method_defined?(:encrypt_from_keypair)
-      def self.encrypt(_) = 'ENCRYPTED_LEGION' unless method_defined?(:encrypt)
-      def self.decrypt_from_keypair(message:) = 'DECRYPTED_SECRET' unless method_defined?(:decrypt_from_keypair) # rubocop:disable Lint/UnusedMethodArgument
+      unless method_defined?(:public_key)
+        def self.public_key
+          'FAKEPUBKEY'
+        end
+      end
+      unless method_defined?(:encrypt_from_keypair)
+        def self.encrypt_from_keypair(**)
+          'ENCRYPTED'
+        end
+      end
+      unless method_defined?(:encrypt)
+        def self.encrypt(_)
+          'ENCRYPTED_LEGION'
+        end
+      end
+      unless method_defined?(:decrypt_from_keypair)
+        def self.decrypt_from_keypair(*)
+          'DECRYPTED_SECRET'
+        end
+      end
     end
   end
 

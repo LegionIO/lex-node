@@ -23,7 +23,7 @@ module Legion
             end
           end
 
-          def update_gem(extension:, version: nil, reload: true, **_opts)
+          def update_gem(extension:, version: nil, reload: true, **)
             name = extension.to_s.delete_prefix('lex-')
             gem_name = "lex-#{name}"
             log.debug "update_gem: installing #{gem_name} #{version || 'latest'}"
@@ -39,7 +39,7 @@ module Legion
             publish_update_result(action: 'update_gem', status: 'failed', detail: gem_name, error: e.message)
           end
 
-          def update_settings(settings:, restart: false, **_opts)
+          def update_settings(settings:, restart: false, **)
             log.debug "update_settings: merging #{settings.keys.join(', ')}"
 
             settings.each do |k, v|
@@ -61,7 +61,7 @@ module Legion
             publish_update_result(action: 'update_settings', status: 'failed', error: e.message)
           end
 
-          def push_public_key(**_opts)
+          def push_public_key(**)
             log.debug 'push_public_key'
             message_hash = { function:   'update_public_key',
                              public_key: Base64.encode64(Legion::Crypt.public_key),
@@ -70,32 +70,32 @@ module Legion
             {}
           end
 
-          def update_public_key(name:, public_key:, **_opts)
+          def update_public_key(name:, public_key:, **)
             log.debug 'update_public_key'
             Legion::Settings[:cluster][:public_keys][name] = public_key
             {}
           end
 
-          def delete_public_key(name:, **_opts)
+          def delete_public_key(name:, **)
             log.debug 'delete_public_key'
             Legion::Settings[:cluster][:public_keys].delete(name)
             {}
           end
 
-          def request_public_keys(**_opts)
+          def request_public_keys(**)
             log.debug 'request_public_keys'
             message_hash = { function: 'push_public_key' }
             Legion::Extensions::Node::Transport::Messages::RequestPublicKeys.new(**message_hash).publish
             {}
           end
 
-          def request_cluster_secret(**_opts)
+          def request_cluster_secret(**)
             log.debug 'request_cluster_secret'
             Legion::Extensions::Node::Transport::Messages::RequestClusterSecret.new.publish
             {}
           end
 
-          def push_cluster_secret(public_key:, queue_name:, **_opts)
+          def push_cluster_secret(public_key:, queue_name:, **)
             log.debug 'push_cluster_secret'
             return {} unless Legion::Settings[:crypt][:cs_encrypt_ready]
 
@@ -122,7 +122,7 @@ module Legion
                                                                          public_key: public_key)
           end
 
-          def broadcast_settings(settings:, routing_key: 'settings', restart: false, **_opts)
+          def broadcast_settings(settings:, routing_key: 'settings', restart: false, **)
             log.debug "broadcast_settings: routing_key=#{routing_key} keys=#{settings.keys.join(', ')}"
             Legion::Extensions::Node::Transport::Messages::ClusterSettings.new(
               settings:    settings,
@@ -135,7 +135,7 @@ module Legion
             {}
           end
 
-          def killswitch(extension:, **_opts)
+          def killswitch(extension:, **)
             log.debug "killswitch: blocking extension #{extension} cluster-wide"
             Legion::Extensions::Node::Transport::Messages::ClusterKillswitch.new(
               extension: extension.to_s.delete_prefix('lex-')

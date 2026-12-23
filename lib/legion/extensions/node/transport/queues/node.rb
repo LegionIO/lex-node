@@ -11,8 +11,12 @@ module Legion
             end
 
             def queue_options
-              { durable: false, exclusive: true, auto_delete: true,
-                arguments: { 'x-queue-type': 'classic' } }
+              {
+                durable:     false,
+                exclusive:   false,
+                auto_delete: true,
+                arguments:   { 'x-queue-type': 'classic' }
+              }
             end
           end
         end
