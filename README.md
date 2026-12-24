@@ -106,13 +106,14 @@ Set `auth.mode` to `required` to force HMAC signatures, or `disabled` to run wit
 ## Transport
 
 - **Exchange**: `node` (topic exchange)
-- **Queues**: `node.<name>` (node-specific, exclusive, auto-delete), `crypt`, `vault`, `health`
+- The receiving connection owns the exclusive, auto-delete `node.<name>` queue. Its receiver binds the node name and `node.crypt.#`, adding `node.data.#` and `node.cache.#` only when those services are connected. The last receiver unbinds its routes before cancellation. Other workers can continue using the private queue. The temporary startup connection still binds cluster control. The separate `crypt`, `vault` and `health` queues retain their existing policies.
 - **Messages**: Beat, PublicKey, RequestPublicKeys, PushClusterSecret, RequestClusterSecret, RequestVaultToken, PushVaultToken, UpdateResult
 
 ## Requirements
 
 - Ruby >= 3.4
 - `legion-crypt >= 1.6.2`
+- `legion-transport >= 1.4.33`
 - [LegionIO](https://github.com/LegionIO/LegionIO) framework
 
 ## License
