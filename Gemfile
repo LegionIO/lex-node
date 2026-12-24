@@ -3,6 +3,9 @@
 source 'https://rubygems.org'
 gemspec
 
+transport = File.expand_path('.ci-dependencies/legion-transport', __dir__)
+gem 'legion-transport', path: transport if ENV['GITHUB_EVENT_NAME'] == 'pull_request' && File.directory?(transport)
+
 group :test do
   gem 'rake'
   gem 'rspec'

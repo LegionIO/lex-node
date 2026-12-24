@@ -2,22 +2,6 @@
 
 require 'spec_helper'
 
-unless defined?(Legion::Extensions::Actors::Subscription)
-  module Legion
-    module Extensions
-      module Actors
-        class Subscription
-          def initialize(**); end
-
-          def process_message(message, _metadata, _delivery_info)
-            [:processed, message]
-          end
-        end
-      end
-    end
-  end
-end
-
 unless defined?(Legion::Extensions::Node::Runners::Node)
   module Legion
     module Extensions
