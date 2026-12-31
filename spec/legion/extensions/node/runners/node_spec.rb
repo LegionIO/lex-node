@@ -87,6 +87,31 @@ module Legion
     end
   end
 
+  unless defined?(Legion::Crypt)
+    module Crypt
+      unless method_defined?(:public_key)
+        def self.public_key
+          'FAKEPUBKEY'
+        end
+      end
+      unless method_defined?(:encrypt_from_keypair)
+        def self.encrypt_from_keypair(**)
+          'ENCRYPTED'
+        end
+      end
+      unless method_defined?(:encrypt)
+        def self.encrypt(_)
+          'ENCRYPTED_LEGION'
+        end
+      end
+      unless method_defined?(:decrypt_from_keypair)
+        def self.decrypt_from_keypair(*)
+          'DECRYPTED_SECRET'
+        end
+      end
+    end
+  end
+
   unless defined?(Legion::Logging)
     module Logging
       def self.debug(*); end

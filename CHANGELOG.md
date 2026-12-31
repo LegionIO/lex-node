@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.12] - 2026-12-31
+
+### Changed
+- Per-node queue (`node.<name>`) is no longer exclusive; remains non-durable, auto-delete, classic type
+
 ## [0.3.11] - 2026-12-24
 
 ### Fixed
