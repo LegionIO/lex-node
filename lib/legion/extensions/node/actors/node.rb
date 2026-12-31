@@ -33,6 +33,7 @@ module Legion
 
             prepare unless @dedicated_channel.open?
             verify_receiver!
+            raise IOError, 'Node receiver was not prepared' unless @consumer || transport_lite_mode?
             raise IOError, 'Node cannot bind a passive queue' if @queue.passive?
 
             Legion::Transport::Connection.with_binding_channel(session: @dedicated_channel.connection) do |channel|
@@ -41,10 +42,10 @@ module Legion
                                                                              tenant_id: @queue.tenant_id)
               raise IOError, 'Node subscription address changed' unless target.name == @queue.name && target.tenant_id == @queue.tenant_id
 
+              @receiver = target if channel
               bind_receiver(target)
               verify_receiver!
               # Keep registration and the last worker's unbind on the same monitor.
-              @receiver = target if channel
               super()
               @activated = !@consumer.nil?
             end
@@ -84,9 +85,14 @@ module Legion
           end
 
           def unbind_last_receiver
-            return unless @consumer && @bound_keys.any? && @dedicated_channel.open? && @receiver.channel.open?
+            return unless @consumer && @bound_keys&.any? && @dedicated_channel.open? && @receiver.channel.open?
             return unless @receiver.channel.connection.equal?(@dedicated_channel.connection)
-            return unless @dedicated_channel.consumers.key?(@consumer.consumer_tag) && @queue.consumer_count == 1
+
+            registered = @dedicated_channel.consumers.key?(@consumer.consumer_tag)
+            return if @activated && !registered
+
+            consumers = @queue.consumer_count
+            return unless registered ? consumers == 1 : consumers.zero?
 
             # Auto-delete can briefly route a publication to a disappearing queue.
             # Wait for unbind-ok before the last consumer triggers deletion.

@@ -119,3 +119,16 @@ Set `auth.mode` to `required` to force HMAC signatures, or `disabled` to run wit
 ## License
 
 MIT
+
+## Development
+
+The suite uses the released `legionio 1.9.52` subscription and actor builders. Run the full repository gates:
+
+```sh
+bundle install
+mkdir -p tmp
+bundle exec rspec --format json --out tmp/rspec_results.json --format progress --out tmp/rspec_progress.txt
+bundle exec rubocop -A
+```
+
+CI starts its own RabbitMQ service to check delivery, retries, peer cancellation, replacement and native recovery. The local suite skips that broker example to keep it separate from a running daemon.

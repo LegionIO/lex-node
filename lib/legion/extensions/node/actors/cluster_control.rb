@@ -32,8 +32,9 @@ module Legion
           end
 
           def process_message(message, metadata, delivery_info)
-            verified_message = Legion::Extensions::Node::ControlAuth.verify!(message)
-            super(verified_message, metadata, delivery_info)
+            payload = message.is_a?(String) ? json_load(message) : message
+            Legion::Extensions::Node::ControlAuth.verify!(payload)
+            super
           end
         end
       end

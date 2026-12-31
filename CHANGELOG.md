@@ -3,6 +3,9 @@
 ## [0.3.11] - 2026-12-24
 
 ### Fixed
+- Remove partial activation bindings when no peer is consuming, retain bindings for surviving workers, and reject activation without a prepared receiver.
+- Decode cluster-control wire payloads before verification while retaining native subscription metadata.
+- Verify released Transport dependencies and the published host lifecycle in the full suite instead of a companion checkout and subscription stub.
 - Bind the exclusive per-node queue on the receiving connection when the host activates its consumer. Restore the hostname and Crypt keys after reload, include Data and Cache only when connected, and preserve the separate cluster-control route.
 - Use the host’s normal preparation, activation and cancellation methods. Require Transport 1.4.33 so a surviving worker retains its bindings when another worker stops. Unbind the final receiver’s confirmed routes before automatic queue deletion.
 

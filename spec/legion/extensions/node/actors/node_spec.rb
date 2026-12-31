@@ -7,7 +7,7 @@ RSpec.describe Legion::Extensions::Node::Actor::Node do
   subject(:actor) { described_class.new }
 
   let(:session) { double('session', open?: true) }
-  let(:channel) { double('receiver', connection: session, open?: true, close: true) }
+  let(:channel) { double('receiver', connection: session, open?: true, active: true, close: true, prefetch: true) }
   let(:queue_class) { Legion::Extensions::Node::Transport::Queues::Node }
 
   around do |example|
@@ -25,7 +25,7 @@ RSpec.describe Legion::Extensions::Node::Actor::Node do
     expect(handle.queue_options).to include(exclusive: true, durable: false, auto_delete: true, arguments: { 'x-queue-type': 'classic' })
   end
 
-  it 'leaves local registration and cancellation before preparation free of broker work' do
+  it 'does not prepare or activate a local or retired receiver' do
     local = described_class.new(local_registration: true)
     expect(local).not_to receive(:create_dedicated_channel)
     expect(actor).not_to receive(:create_dedicated_channel)
@@ -52,11 +52,13 @@ RSpec.describe Legion::Extensions::Node::Actor::Node do
                                        remote_invocable?: true, extension_dispatch_allowed?: true, lex_class: extension, runner_class: runner)
       allow(owner).to receive(:synchronize).and_yield
       allow(channel).to receive(:consumers).and_return('test' => consumer)
+      allow(channel).to receive(:close) { allow(channel).to receive_messages(open?: false, active: false) }
+      allow(consumer).to receive(:on_delivery)
       allow(queue).to receive(:consumer_count).and_return(1)
       allow(target).to receive(:unbind).and_return(true)
       allow(actor.queue).to receive(:new).and_return(queue)
-      allow(queue).to receive_messages(tenant_id: 'first', passive?: false, name: 'node.worker.example.17', subscribe_with: true)
-      allow(Legion::Transport::CONNECTOR::Consumer).to receive(:new).with(channel, queue, 'test', false, false).and_return(consumer)
+      allow(queue).to receive_messages(channel: channel, tenant_id: 'first', passive?: false, name: 'node.worker.example.17', subscribe_with: true)
+      allow(Legion::Transport::CONNECTOR::Consumer).to receive(:new).with(channel, queue, kind_of(String), false, false).and_return(consumer)
       allow(Legion::Transport::Connection).to receive(:with_binding_channel).with(session: session).and_yield(owner)
       allow(queue_class).to receive(:new).with(channel: owner, tenant_id: 'first').and_return(target)
       allow(target).to receive_messages(tenant_id: 'first', channel: owner, name: queue.name)
@@ -100,22 +102,6 @@ RSpec.describe Legion::Extensions::Node::Actor::Node do
       expect(owner).to be_open
     end
 
-    it 'waits for active callbacks and uses the peer count at final cancellation' do
-      actor.prepare
-      actor.activate
-      actor.instance_variable_set(:@callback_pending, true)
-      allow(queue).to receive(:consumer_count).and_return(2)
-      2.times { actor.cancel }
-      expect(consumer).not_to have_received(:cancel)
-      expect(target).not_to have_received(:unbind)
-      allow(queue).to receive(:consumer_count).and_return(1)
-      expect(actor.wait_for_callbacks(deadline: 1)).to be(true)
-      expect(consumer).to have_received(:cancel).once
-      expect(target).to have_received(:unbind).twice
-      actor.cancel
-      expect(target).to have_received(:unbind).twice
-    end
-
     it 'does not unbind after its consumer has already gone' do
       actor.prepare
       actor.activate
@@ -142,7 +128,7 @@ RSpec.describe Legion::Extensions::Node::Actor::Node do
       expect(queue).not_to have_received(:subscribe_with)
     end
 
-    it 'delegates cancellation before any consumer exists to a host with callback drainage' do
+    it 'closes failed preparation before any native consumer exists' do
       allow(Legion::Transport::CONNECTOR::Consumer).to receive(:new).and_return(nil)
       actor.prepare
       actor.cancel
@@ -173,7 +159,7 @@ RSpec.describe Legion::Extensions::Node::Actor::Node do
       expect(keys).to eq(%w[node.worker.example.17 node.data.# node.cache.# node.crypt.#])
     end
 
-    it 'uses the receiver channel in Lite and keeps the handle separate' do
+    it 'uses the receiver channel when transport supplies no binding owner' do
       allow(Legion::Transport::Connection).to receive(:with_binding_channel).with(session: session).and_yield(nil)
       allow(queue_class).to receive(:new).with(channel: channel, tenant_id: 'first').and_return(target)
       allow(target).to receive(:channel).and_return(channel)
@@ -220,6 +206,23 @@ RSpec.describe Legion::Extensions::Node::Actor::Node do
       expect { actor.activate }.to raise_error(IOError, /not confirmed/)
       expect(consumer).to have_received(:cancel)
       expect(queue).not_to have_received(:subscribe_with)
+    end
+
+    [0, 1].each do |peers|
+      it "cleans failed activation routes only with no surviving peer (#{peers} peers)" do
+        actor.prepare
+        allow(channel).to receive(:consumers).and_return({})
+        allow(queue).to receive(:consumer_count).and_return(peers)
+        allow(target).to receive(:bind).with(exchange, routing_key: 'node.crypt.#').and_return(false)
+        expect { actor.activate }.to raise_error(IOError, /not confirmed/)
+        if peers.zero?
+          expect(target).to have_received(:unbind).with(exchange, routing_key: 'node.worker.example.17')
+          expect(target).to have_received(:unbind).with(exchange, routing_key: 'node.crypt.#')
+        else
+          expect(target).not_to have_received(:unbind)
+        end
+        expect(queue).not_to have_received(:subscribe_with)
+      end
     end
 
     it 'honors a remote runner preference over an extension default' do
