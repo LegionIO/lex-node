@@ -89,6 +89,7 @@ RSpec.describe 'Node on the published host' do
     it 'retries original payloads, preserves peers, recovers natively, and retires the final queue' do
       failed = native_receiver
       allow(failed).to receive(:bind_receiver).and_wrap_original do |original, target|
+        allow(target).to receive(:bind).and_call_original
         allow(target).to receive(:bind).with(anything, routing_key: 'node.crypt.#').and_return(false)
         original.call(target)
       end
