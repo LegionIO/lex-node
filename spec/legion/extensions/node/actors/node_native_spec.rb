@@ -74,14 +74,14 @@ RSpec.describe 'Node on the published host' do
       end
     end
 
-    def deliver_to_receiver(receiver:, label:)
+    def deliver_to_receiver(receiver:, label:, acknowledgements: 1)
       payload = Legion::JSON.dump({ function: 'message', args: { message: label } })
       source = Legion::Extensions::Node::Transport::Exchanges::Node.new(channel: @publisher)
       source.publish(payload, routing_key: receiver.instance_variable_get(:@queue).name,
                               content_type: 'application/json', headers: { 'contract' => label })
       expect(@publisher.wait_for_confirms).to be(true)
       receipt = Timeout.timeout(10) { @receipts.pop }
-      Timeout.timeout(10) { receiver.instance_variable_get(:@contract_acknowledgements).pop }
+      acknowledgements.times { Timeout.timeout(10) { receiver.instance_variable_get(:@contract_acknowledgements).pop } }
       expect(receipt).to include(message: label)
       payload
     end
@@ -95,8 +95,8 @@ RSpec.describe 'Node on the published host' do
       end
       expect { failed.activate }.to raise_error(IOError, /binding not confirmed/)
       returned = Queue.new
-      @publisher.on_return { |_info, _properties, payload| returned << payload }
       source = Legion::Extensions::Node::Transport::Exchanges::Node.new(channel: @publisher)
+      source.on_return { |_info, _properties, payload| returned << payload }
       source.publish('unbound', routing_key: failed.instance_variable_get(:@queue).name, mandatory: true)
       expect(@publisher.wait_for_confirms).to be(true)
       expect(Timeout.timeout(10) { returned.pop }).to eq('unbound')
@@ -112,7 +112,7 @@ RSpec.describe 'Node on the published host' do
         original.call(payload, metadata, delivery)
       end
       first.activate
-      original_payload = deliver_to_receiver(receiver: first, label: 'retry')
+      original_payload = deliver_to_receiver(receiver: first, label: 'retry', acknowledgements: 2)
       payload, headers = retried.pop
       expect(payload).to eq(original_payload)
       expect(headers).to include('contract' => 'retry', 'x-retry-count' => 1)
