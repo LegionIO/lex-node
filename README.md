@@ -106,15 +106,29 @@ Set `auth.mode` to `required` to force HMAC signatures, or `disabled` to run wit
 ## Transport
 
 - **Exchange**: `node` (topic exchange)
-- **Queues**: `node.<name>` (node-specific, exclusive, auto-delete), `crypt`, `vault`, `health`
+- The receiving connection owns the exclusive, auto-delete `node.<name>` queue. Its receiver binds the node name and `node.crypt.#`, adding `node.data.#` and `node.cache.#` only when those services are connected. The last receiver unbinds its routes before cancellation. Other workers can continue using the private queue. The temporary startup connection still binds cluster control. The separate `crypt`, `vault` and `health` queues retain their existing policies.
 - **Messages**: Beat, PublicKey, RequestPublicKeys, PushClusterSecret, RequestClusterSecret, RequestVaultToken, PushVaultToken, UpdateResult
 
 ## Requirements
 
 - Ruby >= 3.4
 - `legion-crypt >= 1.6.2`
-- [LegionIO](https://github.com/LegionIO/LegionIO) framework
+- `legion-transport >= 1.4.33`
+- [LegionIO](https://github.com/LegionIO/LegionIO) host with dedicated-channel subscription preparation and extension dispatch policy; verified with released `1.9.52`
 
 ## License
 
 MIT
+
+## Development
+
+The suite uses the released `legionio 1.9.52` subscription and actor builders. Run the full repository gates:
+
+```sh
+bundle install
+mkdir -p tmp
+bundle exec rspec --format json --out tmp/rspec_results.json --format progress --out tmp/rspec_progress.txt
+bundle exec rubocop -A
+```
+
+CI starts its own RabbitMQ service to check delivery, retries, peer cancellation, replacement and native recovery. The local suite skips that broker example to keep it separate from a running daemon.
