@@ -31,7 +31,7 @@ RSpec.describe 'Node on the published host' do
       @actors = []
       @settings = Legion::Settings.loader.settings
       @original_settings = @settings.slice(:client, :extensions, :data, :cache, :fleet)
-      @settings[:client] = { name: "node-spec-#{SecureRandom.uuid}", shutting_down: false }
+      @settings[:client] = { name: "node-spec-#{SecureRandom.uuid}", hostname: 'initial-host', shutting_down: false }
       @settings[:extensions] = { node: { enabled: true, runners: {} } }
       @settings[:data] = { connected: false }
       @settings[:cache] = { connected: false }
@@ -75,14 +75,16 @@ RSpec.describe 'Node on the published host' do
     end
 
     def deliver_to_receiver(receiver:, label:, acknowledgements: 1)
-      payload = Legion::JSON.dump({ function: 'message', args: { message: label } })
+      expect(receiver.instance_variable_get(:@queue).name).to eq("node.#{@settings[:client][:name]}")
+      payload = Legion::JSON.dump({ function: 'message', args: { client: { hostname: label } } })
       source = Legion::Extensions::Node::Transport::Exchanges::Node.new(channel: @publisher)
       source.publish(payload, routing_key: receiver.instance_variable_get(:@queue).name,
                               content_type: 'application/json', headers: { 'contract' => label })
       expect(@publisher.wait_for_confirms).to be(true)
       receipt = Timeout.timeout(10) { @receipts.pop }
       acknowledgements.times { Timeout.timeout(10) { receiver.instance_variable_get(:@contract_acknowledgements).pop } }
-      expect(receipt).to include(message: label)
+      expect(receipt).to include(client: { hostname: label })
+      expect(@settings[:client][:hostname]).to eq(label)
       payload
     end
 

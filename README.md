@@ -114,7 +114,7 @@ Set `auth.mode` to `required` to force HMAC signatures, or `disabled` to run wit
 - Ruby >= 3.4
 - `legion-crypt >= 1.6.2`
 - `legion-transport >= 1.4.33`
-- [LegionIO](https://github.com/LegionIO/LegionIO) framework
+- [LegionIO](https://github.com/LegionIO/LegionIO) host with dedicated-channel subscription preparation and extension dispatch policy; verified with released `1.9.52`
 
 ## License
 
