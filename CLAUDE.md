@@ -10,7 +10,7 @@ Core Legion Extension responsible for node identity within a LegionIO cluster. H
 
 **GitHub**: https://github.com/LegionIO/lex-node
 **License**: MIT
-**Version**: 0.3.4
+**Version**: 0.3.9
 
 ## Architecture
 
@@ -83,7 +83,7 @@ Legion::Extensions::Node
 1. Node starts, calls `request_public_keys` (broadcasts to all nodes)
 2. Nodes respond with `push_public_key` (RSA public key, base64-encoded)
 3. Node with cluster secret calls `push_cluster_secret`: encrypts secret with recipient's RSA public key, publishes to their queue
-4. Recipient calls `receive_cluster_secret`: decrypts with own private key, stores in settings
+4. Recipient calls `receive_cluster_secret`: decrypts with its private key, validates and installs through `Legion::Crypt.set_cluster_secret(value:, push_to_vault: false)`, then stores validation metadata. Invalid secrets preserve the working key and metadata.
 
 ## Vault Token Flow
 

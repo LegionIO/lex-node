@@ -1,9 +1,31 @@
 # Changelog
 
-## [0.3.9] - 2026-12-23
+## [0.3.12] - 2026-12-31
 
 ### Changed
 - Per-node queue (`node.<name>`) is no longer exclusive; remains non-durable, auto-delete, classic type
+
+## [0.3.11] - 2026-12-24
+
+### Fixed
+- Remove partial activation bindings when no peer is consuming, retain bindings for surviving workers, and reject activation without a prepared receiver.
+- Decode cluster-control wire payloads before verification while retaining native subscription metadata.
+- Verify released Transport dependencies and the published host lifecycle in the full suite instead of a companion checkout and subscription stub.
+- Bind the exclusive per-node queue on the receiving connection when the host activates its consumer. Restore the hostname and Crypt keys after reload, include Data and Cache only when connected, and preserve the separate cluster-control route.
+- Use the host’s normal preparation, activation and cancellation methods. Require Transport 1.4.33 so a surviving worker retains its bindings when another worker stops. Unbind the final receiver’s confirmed routes before automatic queue deletion.
+
+## [0.3.10] - 2026-12-16
+
+### Fixed
+- VaultTokenRequest declares its function through the Core runner function accessor (`function`) instead of `runner_function`, which the runner path never consults — the vault token request now actually dispatches `Vault.request_token` instead of raising "No Function defined" on every boot.
+
+## [0.3.9] - 2026-12-16
+
+### Fixed
+- Received cluster secrets now use Crypt's validated setter, invalidating the derived key and establishing encryption readiness without republishing the peer secret to Vault. Malformed secrets leave the working key and validation metadata unchanged.
+
+### Changed
+- Require `legion-crypt >= 1.6.2` for the validated keyword-based cluster-secret transition.
 
 ## [0.3.8] - 2026-04-25
 

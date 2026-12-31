@@ -111,7 +111,8 @@ module Legion
 
           def receive_cluster_secret(message:, **opts)
             log.debug 'receive_cluster_secret'
-            Legion::Settings[:crypt][:cluster_secret] = Legion::Crypt.decrypt_from_keypair(message: message)
+            secret = Legion::Crypt.decrypt_from_keypair(message: message)
+            Legion::Crypt.set_cluster_secret(value: secret, push_to_vault: false)
             Legion::Settings[:crypt][:encrypted_string] = opts[:encrypted_string]
             Legion::Settings[:crypt][:validation_string] = opts[:validation_string]
             {}

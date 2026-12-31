@@ -45,7 +45,7 @@ module Legion
 
   unless defined?(Legion::Crypt)
     module Crypt
-      def self.decrypt_from_keypair(*) = 'DECRYPTED_TOKEN'
+      def self.decrypt_from_keypair(**) = 'DECRYPTED_TOKEN'
       def self.encrypt_from_keypair(**) = 'ENCRYPTED_TOKEN'
       def self.connect_vault; end
     end
